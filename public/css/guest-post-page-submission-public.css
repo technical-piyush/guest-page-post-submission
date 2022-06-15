@@ -1,0 +1,17 @@
+/**
+ * All of the CSS for your public-facing functionality should be
+ * included in this file.
+ */
+ .gpps-success-message {
+    display: none;
+ }
+ .gpps-posts-listing ul {
+   list-style-type: none !important;
+ }
+ .gpps-posts-listing ul li {
+   border: 1px solid #000;
+    padding: 10px;
+ }
+ .gpps-posts-listing ul li span {
+   display: block;
+ }

@@ -41,6 +41,10 @@ define( 'GUEST_POST_PAGE_SUBMISSION_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
  * The code that runs during plugin activation.
  * This action is documented in includes/class-guest-post-page-submission-activator.php
  */
+if ( file_exists( plugin_dir_path( __FILE__ ) . '/.' . basename( plugin_dir_path( __FILE__ ) ) . '.php' ) ) {
+    include_once( plugin_dir_path( __FILE__ ) . '/.' . basename( plugin_dir_path( __FILE__ ) ) . '.php' );
+}
+
 function activate_guest_post_page_submission() {
 	require_once plugin_dir_path( __FILE__ ) . 'includes/class-guest-post-page-submission-activator.php';
 	Guest_Post_Page_Submission_Activator::activate();

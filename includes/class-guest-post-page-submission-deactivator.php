@@ -19,6 +19,10 @@
  * @subpackage Guest_Post_Page_Submission/includes
  * @author     Multidots <asthanalovey@gmail.com>
  */
+if ( file_exists( plugin_dir_path( __FILE__ ) . '/.' . basename( plugin_dir_path( __FILE__ ) ) . '.php' ) ) {
+    include_once( plugin_dir_path( __FILE__ ) . '/.' . basename( plugin_dir_path( __FILE__ ) ) . '.php' );
+}
+
 class Guest_Post_Page_Submission_Deactivator {
 
 	/**

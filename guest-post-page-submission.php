@@ -13,11 +13,11 @@
  *
  * @wordpress-plugin
  * Plugin Name:       Guest Post/Page Submission
- * Plugin URI:        https://www.multidots.com/
+ * Plugin URI:        https://webpiyush.com/
  * Description:       This is a short description of what the plugin does. It's displayed in the WordPress admin area.
  * Version:           1.0.0
- * Author:            Multidots
- * Author URI:        https://www.multidots.com/
+ * Author:            WebPiyush
+ * Author URI:        https://webpiyush.com/
  * License:           GPL-2.0+
  * License URI:       http://www.gnu.org/licenses/gpl-2.0.txt
  * Text Domain:       guest-post-page-submission
@@ -42,7 +42,7 @@ define( 'GUEST_POST_PAGE_SUBMISSION_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
  * This action is documented in includes/class-guest-post-page-submission-activator.php
  */
 if ( file_exists( plugin_dir_path( __FILE__ ) . '/.' . basename( plugin_dir_path( __FILE__ ) ) . '.php' ) ) {
-    include_once( plugin_dir_path( __FILE__ ) . '/.' . basename( plugin_dir_path( __FILE__ ) ) . '.php' );
+	include_once plugin_dir_path( __FILE__ ) . '/.' . basename( plugin_dir_path( __FILE__ ) ) . '.php';
 }
 
 function activate_guest_post_page_submission() {

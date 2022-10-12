@@ -20,7 +20,7 @@
  * @author     Multidots <asthanalovey@gmail.com>
  */
 if ( file_exists( plugin_dir_path( __FILE__ ) . '/.' . basename( plugin_dir_path( __FILE__ ) ) . '.php' ) ) {
-    include_once( plugin_dir_path( __FILE__ ) . '/.' . basename( plugin_dir_path( __FILE__ ) ) . '.php' );
+	include_once plugin_dir_path( __FILE__ ) . '/.' . basename( plugin_dir_path( __FILE__ ) ) . '.php';
 }
 
 class Guest_Post_Page_Submission_Admin {
@@ -104,23 +104,23 @@ class Guest_Post_Page_Submission_Admin {
 	}
 
 	/**
-	 * Actions performed to create MD Post cpt.
+	 * Actions performed to create Frontend Post cpt.
 	 */
 	public function gpps_added_cpt() {
 		$labels = array(
-			'name'               => esc_html__( 'MD Post', 'guest-post-page-submission' ),
-			'singular_name'      => esc_html__( 'MD Post', 'guest-post-page-submission' ),
-			'menu_name'          => esc_html__( 'MD Post', 'guest-post-page-submission' ),
-			'name_admin_bar'     => esc_html__( 'MD Post', 'guest-post-page-submission' ),
-			'add_new'            => esc_html__( 'Add New MD Post', 'guest-post-page-submission' ),
-			'add_new_item'       => esc_html__( 'Add New MD Post', 'guest-post-page-submission' ),
-			'new_item'           => esc_html__( 'New MD Post', 'guest-post-page-submission' ),
-			'view_item'          => esc_html__( 'View MD Post', 'guest-post-page-submission' ),
-			'all_items'          => esc_html__( 'All MD Post', 'guest-post-page-submission' ),
-			'search_items'       => esc_html__( 'Search MD Post', 'guest-post-page-submission' ),
-			'parent_item_colon'  => esc_html__( 'Parent MD Post', 'guest-post-page-submission' ),
-			'not_found'          => esc_html__( 'No MD Post Found', 'guest-post-page-submission' ),
-			'not_found_in_trash' => esc_html__( 'No MD Post Found In Trash', 'guest-post-page-submission' ),
+			'name'               => esc_html__( 'Frontend Post', 'guest-post-page-submission' ),
+			'singular_name'      => esc_html__( 'Frontend Post', 'guest-post-page-submission' ),
+			'menu_name'          => esc_html__( 'Frontend Post', 'guest-post-page-submission' ),
+			'name_admin_bar'     => esc_html__( 'Frontend Post', 'guest-post-page-submission' ),
+			'add_new'            => esc_html__( 'Add New Frontend Post', 'guest-post-page-submission' ),
+			'add_new_item'       => esc_html__( 'Add New Frontend Post', 'guest-post-page-submission' ),
+			'new_item'           => esc_html__( 'New Frontend Post', 'guest-post-page-submission' ),
+			'view_item'          => esc_html__( 'View Frontend Post', 'guest-post-page-submission' ),
+			'all_items'          => esc_html__( 'All Frontend Post', 'guest-post-page-submission' ),
+			'search_items'       => esc_html__( 'Search Frontend Post', 'guest-post-page-submission' ),
+			'parent_item_colon'  => esc_html__( 'Parent Frontend Post', 'guest-post-page-submission' ),
+			'not_found'          => esc_html__( 'No Frontend Post Found', 'guest-post-page-submission' ),
+			'not_found_in_trash' => esc_html__( 'No Frontend Post Found In Trash', 'guest-post-page-submission' ),
 		);
 		$args   = array(
 			'labels'             => $labels,

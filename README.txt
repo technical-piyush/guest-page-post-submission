@@ -82,6 +82,25 @@ Upgrade notices describe the reason a user should upgrade.  No more than 300 cha
 = 0.5 =
 This version fixes a security related bug.  Upgrade immediately.
 
+== Automated testing (CI / CD) ==
+
+This plugin ships with Playwright E2E tests and GitHub Actions workflows.
+
+= Local E2E =
+
+1. `npm install`
+2. `npx playwright install chromium`
+3. `npm run env:start` (starts WordPress via @wordpress/env)
+4. `npm run test:e2e`
+5. `npm run env:stop`
+
+= GitHub Actions =
+
+* `.github/workflows/ci.yml` — on push/PR (and nightly): starts WordPress, runs Playwright (backend + frontend). On failure, opens a GitHub Issue labeled `bug`, `ci-failure`, and `backend` / `frontend`.
+* `.github/workflows/cd.yml` — on version tags (`v*`) or manual dispatch: builds a distributable plugin ZIP and creates a GitHub Release.
+
+Shortcodes used by tests: `[create_new_post]` (page "Add new post"), `[posts_listing]` (page "Post Listings").
+
 == Arbitrary section ==
 
 You may provide arbitrary sections, in the same format as the ones above.  This may be of use for extremely complicated

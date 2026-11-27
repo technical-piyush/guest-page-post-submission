@@ -1,0 +1,71 @@
+name: CD — Plugin release package
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version label for the zip (e.g. 1.0.1)'
+        required: false
+        default: 'manual'
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: Build plugin ZIP
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build distributable zip
+        id: zip
+        run: |
+          PLUGIN_SLUG="guest-page-post-submission"
+          VERSION="${{ github.event.inputs.version }}"
+          if [ -z "$VERSION" ] || [ "$VERSION" = "manual" ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          if [ -z "$VERSION" ] || [ "$VERSION" = "$GITHUB_REF_NAME" ]; then
+            VERSION="dev-${GITHUB_SHA:0:7}"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+          STAGE="dist/$PLUGIN_SLUG"
+          mkdir -p "$STAGE"
+          rsync -a \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='node_modules' \
+            --exclude='tests' \
+            --exclude='test-results' \
+            --exclude='playwright-report' \
+            --exclude='playwright.config.js' \
+            --exclude='package.json' \
+            --exclude='package-lock.json' \
+            --exclude='.wp-env.json' \
+            --exclude='dist' \
+            ./ "$STAGE/"
+
+          mkdir -p artifacts
+          (cd dist && zip -r "../artifacts/${PLUGIN_SLUG}-${VERSION}.zip" "$PLUGIN_SLUG")
+          ls -la artifacts/
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: guest-page-post-submission-${{ steps.zip.outputs.version }}
+          path: artifacts/*.zip
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*.zip
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

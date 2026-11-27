@@ -1,0 +1,217 @@
+name: CI / CD — Playwright E2E
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+    branches: [main, master, develop]
+  workflow_dispatch:
+  # Optional nightly monitoring of staging/production-like env
+  schedule:
+    - cron: '0 6 * * *'
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: e2e-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Playwright E2E (WordPress)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install chromium --with-deps
+
+      - name: Start WordPress (wp-env)
+        run: |
+          npx wp-env start
+          # Wait until site responds
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8888/ >/dev/null; then
+              echo "WordPress is up"
+              exit 0
+            fi
+            echo "Waiting for WordPress... ($i)"
+            sleep 2
+          done
+          echo "WordPress failed to start"
+          exit 1
+
+      - name: Activate plugin & flush rewrites
+        run: |
+          npx wp-env run cli wp plugin activate guest-page-post-submission
+          npx wp-env run cli wp rewrite structure '/%postname%/' --hard
+          npx wp-env run cli wp rewrite flush --hard
+          # Ensure activation pages exist (re-activate if needed)
+          npx wp-env run cli wp plugin deactivate guest-page-post-submission || true
+          npx wp-env run cli wp plugin activate guest-page-post-submission
+          npx wp-env run cli wp post list --post_type=page --fields=ID,post_title,post_name --format=table
+
+      - name: Run Playwright tests
+        id: playwright
+        run: npx playwright test
+        env:
+          CI: true
+          WP_BASE_URL: http://localhost:8888
+          WP_ADMIN_USER: admin
+          WP_ADMIN_PASS: password
+        continue-on-error: true
+
+      - name: Upload Playwright report & artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ github.run_id }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+      - name: Parse failed tests for issue body
+        id: failures
+        if: steps.playwright.outcome == 'failure'
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const path = 'test-results/results.json';
+          let summary = 'Playwright E2E suite failed. See workflow artifacts for screenshots, video, and HTML report.';
+          let failedTitles = [];
+          let tags = new Set();
+
+          if (fs.existsSync(path)) {
+            const data = JSON.parse(fs.readFileSync(path, 'utf8'));
+            const suites = data.suites || [];
+            const walk = (suite) => {
+              for (const s of suite.suites || []) walk(s);
+              for (const spec of suite.specs || []) {
+                const failed = (spec.tests || []).some((t) =>
+                  (t.results || []).some((r) => r.status === 'failed' || r.status === 'timedOut')
+                );
+                if (failed || spec.ok === false) {
+                  failedTitles.push(spec.title);
+                  const title = spec.title + ' ' + (suite.title || '');
+                  if (/@backend/i.test(title) || /Backend/i.test(suite.title || '')) tags.add('backend');
+                  if (/@frontend/i.test(title) || /Frontend/i.test(suite.title || '')) tags.add('frontend');
+                }
+              }
+            };
+            for (const s of suites) walk(s);
+            if (failedTitles.length) {
+              summary =
+                '### Failed tests\n\n' +
+                failedTitles.map((t) => `- [ ] \`${t}\``).join('\n') +
+                '\n\n' +
+                summary;
+            }
+          }
+
+          if (!tags.size) tags.add('e2e');
+          fs.writeFileSync('issue-body.md', [
+            '## Automated CI failure',
+            '',
+            `| Field | Value |`,
+            `| --- | --- |`,
+            `| Workflow | ${process.env.GITHUB_WORKFLOW} |`,
+            `| Run | [#${process.env.GITHUB_RUN_NUMBER}](${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}) |`,
+            `| Branch | \`${process.env.GITHUB_REF_NAME}\` |`,
+            `| Commit | \`${process.env.GITHUB_SHA}\` |`,
+            `| Actor | @${process.env.GITHUB_ACTOR} |`,
+            '',
+            summary,
+            '',
+            '### Areas',
+            '',
+            [...tags].map((t) => `- \`${t}\``).join('\n'),
+            '',
+            '### Next steps',
+            '',
+            '1. Download the **playwright-report** artifact from the failed run.',
+            '2. Open `index.html` for the HTML report (screenshots / traces).',
+            '3. Fix backend settings or frontend flows, then re-run CI.',
+            '',
+            '_This issue was created automatically by the CI / CD Playwright workflow._',
+            '',
+          ].join('\n'));
+
+          fs.writeFileSync('issue-labels.txt', ['bug', 'ci-failure', ...tags].join(','));
+          fs.writeFileSync('issue-title.txt', `CI E2E failure: ${failedTitles[0] || 'Playwright suite'} (${process.env.GITHUB_SHA.slice(0, 7)})`);
+          console.log('Prepared issue payload');
+          NODE
+
+      - name: Create GitHub issue on test failure
+        if: steps.playwright.outcome == 'failure'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const title = fs.readFileSync('issue-title.txt', 'utf8').trim();
+            const body = fs.readFileSync('issue-body.md', 'utf8');
+            const labels = fs.readFileSync('issue-labels.txt', 'utf8').trim().split(',').filter(Boolean);
+
+            // Ensure labels exist (ignore errors if permissions limited)
+            for (const name of labels) {
+              try {
+                await github.rest.issues.createLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  name,
+                  color: name === 'bug' ? 'd73a4a' : name === 'backend' ? '0052cc' : name === 'frontend' ? '5319e7' : 'e4e669',
+                });
+              } catch (e) {
+                // Label may already exist
+              }
+            }
+
+            // Avoid duplicate open issues for the same commit SHA
+            const q = `repo:${context.repo.owner}/${context.repo.repo} is:issue is:open label:ci-failure ${context.sha.slice(0, 7)} in:title`;
+            const existing = await github.rest.search.issuesAndPullRequests({ q });
+            if (existing.data.total_count > 0) {
+              const issue = existing.data.items[0];
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                body: `Another failing run for this commit:\n${body}`,
+              });
+              core.info(`Commented on existing issue #${issue.number}`);
+              return;
+            }
+
+            const issue = await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title,
+              body,
+              labels,
+            });
+            core.info(`Created issue #${issue.data.number}: ${issue.data.html_url}`);
+            core.setOutput('issue_url', issue.data.html_url);
+
+      - name: Fail job if tests failed
+        if: steps.playwright.outcome == 'failure'
+        run: |
+          echo "Playwright tests failed — GitHub issue created (if permissions allow)."
+          exit 1
+
+      - name: Stop wp-env
+        if: always()
+        run: npx wp-env stop || true

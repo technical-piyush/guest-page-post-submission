@@ -35,7 +35,7 @@
       e.preventDefault();
       var form_data = jQuery(this).serialize();
       jQuery.post(
-        ajaxurl,
+        gpps_post_submission.ajax_url,
         {
           action: "gpps_post_submit",
           nonce: gpps_post_submission.post_nonce,
